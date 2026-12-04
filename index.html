@@ -6176,10 +6176,11 @@ async function guardarCambio() {
 
   try {
     if(_editingCambioId) {
-      await fetch(SUPA_URL+'/rest/v1/cambios_agente?id=eq.'+_editingCambioId, {
+      const resPatch = await fetch(SUPA_URL+'/rest/v1/cambios_agente?id=eq.'+_editingCambioId, {
         method:'PATCH', headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+accessToken,'Content-Type':'application/json','Prefer':'return=minimal'},
         body:JSON.stringify(payload)
       });
+      if(!resPatch.ok) { const e=await resPatch.json().catch(()=>({})); throw new Error(e?.message||'Error al actualizar ('+resPatch.status+')'); }
       const idx = cambiosAgente.findIndex(c=>c.id===_editingCambioId);
       if(idx>=0) cambiosAgente[idx] = {...cambiosAgente[idx],...payload,agenteSM:payload.agente_sm,agenteExterno:payload.agente_externo};
     } else {
@@ -6188,6 +6189,7 @@ async function guardarCambio() {
         body:JSON.stringify(payload)
       });
       const data = await res.json();
+      if(!res.ok) throw new Error(data?.message||'Error al guardar ('+res.status+')');
       if(Array.isArray(data)&&data[0]) {
         const r = data[0];
         cambiosAgente.unshift({
