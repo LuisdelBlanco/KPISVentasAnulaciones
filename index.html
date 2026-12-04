@@ -1322,22 +1322,22 @@ tr.new-inicial td      { animation: blinkVerde 1.2s ease-in-out 3; }
           <div class="table-card-header">
             <span class="table-card-title">Todos los cambios</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <select id="filtroCambioAnio" onchange="renderCambiosAgente()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
+              <select id="filtroCambioAnio" onchange="renderCambiosAll()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
                 <option value="">Todos los años</option>
               </select>
-              <select id="filtroCambioMes" onchange="renderCambiosAgente()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
+              <select id="filtroCambioMes" onchange="renderCambiosAll()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
                 <option value="">Todos los meses</option>
                 <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
                 <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
                 <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
                 <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
               </select>
-              <select id="filtroCambioTipo" onchange="renderCambiosAgente()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
+              <select id="filtroCambioTipo" onchange="renderCambiosAll()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
                 <option value="">Todos</option>
                 <option value="Entrada">Entradas</option>
                 <option value="Salida">Salidas</option>
               </select>
-              <select id="filtroCambioOficina" onchange="renderCambiosAgente()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
+              <select id="filtroCambioOficina" onchange="renderCambiosAll()" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:inherit;background:var(--surface);">
                 <option value="">Todas las oficinas</option>
               </select>
             </div>
@@ -1346,7 +1346,7 @@ tr.new-inicial td      { animation: blinkVerde 1.2s ease-in-out 3; }
             <table>
               <thead><tr>
                 <th>Fecha</th><th>Tipo</th><th>Póliza</th><th>Ramo</th><th>Tomador</th>
-                <th style="text-align:right">Prima neta</th><th>Agente SM</th><th>Agente externo</th><th>Oficina</th><th></th>
+                <th style="text-align:right">Prima neta</th><th>Agente SM</th><th>Agente externo</th><th>Teléfono</th><th>Email</th><th>Oficina</th><th></th>
               </tr></thead>
               <tbody id="bodyCambiosAgente"></tbody>
             </table>
@@ -5921,11 +5921,36 @@ async function cargarCambiosAgente() {
   } catch(e) { console.warn('Error cargando cambios agente:', e.message); }
 }
 
-function renderCambiosKpis() {
+function getCambiosFiltrados() {
+  const filtroTipo    = document.getElementById('filtroCambioTipo')?.value||'';
+  const filtroOficina = document.getElementById('filtroCambioOficina')?.value||'';
+  const filtroAnio    = document.getElementById('filtroCambioAnio')?.value||'';
+  const filtroMes     = document.getElementById('filtroCambioMes')?.value||'';
+  return cambiosAgente.filter(c => {
+    if(filtroTipo && c.tipo !== filtroTipo) return false;
+    if(filtroOficina && c.oficina !== filtroOficina) return false;
+    if(c.fecha) {
+      const [y,m] = c.fecha.split('-').map(Number);
+      if(filtroAnio && y != filtroAnio) return false;
+      if(filtroMes && m != filtroMes) return false;
+    }
+    return true;
+  });
+}
+
+function renderCambiosAll() {
+  const lista = getCambiosFiltrados();
+  renderCambiosKpis(lista);
+  renderRankingsCambios(lista);
+  renderCambiosAgente(lista);
+}
+
+function renderCambiosKpis(lista) {
   const el = document.getElementById('cambiosKpis');
   if(!el) return;
-  const entradas = cambiosAgente.filter(c => c.tipo === 'Entrada');
-  const salidas  = cambiosAgente.filter(c => c.tipo === 'Salida');
+  lista = lista || cambiosAgente;
+  const entradas = lista.filter(c => c.tipo === 'Entrada');
+  const salidas  = lista.filter(c => c.tipo === 'Salida');
   const primaEnt = entradas.reduce((s,c) => s+(c.prima||0), 0);
   const primaSal = salidas.reduce((s,c)  => s+(c.prima||0), 0);
   const balance  = primaEnt - primaSal;
@@ -5936,7 +5961,7 @@ function renderCambiosKpis() {
     { label:'Salidas',  value: salidas.length,  sub: fmt(primaSal), color:'var(--red)',   border:'var(--red)' },
     { label:'Balance prima', value: (balance>=0?'+':'')+fmt(balance), sub: 'entradas − salidas',
       color: balance>=0?'var(--green)':'var(--red)', border: balance>=0?'var(--green)':'var(--red)' },
-    { label:'Agentes externos', value: new Set(cambiosAgente.filter(c=>c.tipo==='Salida'&&c.agenteExterno).map(c=>c.agenteExterno)).size,
+    { label:'Agentes externos', value: new Set(lista.filter(c=>c.tipo==='Salida'&&c.agenteExterno).map(c=>c.agenteExterno)).size,
       sub:'distintos que nos quitan', color:'#D97706', border:'#D97706' },
   ].map(k => `<div class="table-card" style="border-top:3px solid ${k.border};padding:14px;">
     <div style="font-size:10px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;">${k.label}</div>
@@ -5945,11 +5970,12 @@ function renderCambiosKpis() {
   </div>`).join('');
 }
 
-function renderRankingsCambios() {
-  // Ranking agentes internos con más salidas
+function renderRankingsCambios(lista) {
+  lista = lista || cambiosAgente;
+  // Ranking agentes internos con más entradas
   const elInt = document.getElementById('rankingInternoSalidas');
-  const entradas = cambiosAgente.filter(c => c.tipo === 'Entrada');
-  const salidas  = cambiosAgente.filter(c => c.tipo === 'Salida');
+  const entradas = lista.filter(c => c.tipo === 'Entrada');
+  const salidas  = lista.filter(c => c.tipo === 'Salida');
   const byAgenteSM = {};
   entradas.forEach(c => {
     const k = c.agenteSM || '(sin asignar)';
@@ -5994,28 +6020,13 @@ function fmtFechaCambio(fecha) {
   return `${d}/${m}/${y}`;
 }
 
-function renderCambiosAgente() {
+function renderCambiosAgente(lista) {
   const body = document.getElementById('bodyCambiosAgente');
   if(!body) return;
-  const filtroTipo    = document.getElementById('filtroCambioTipo')?.value||'';
-  const filtroOficina = document.getElementById('filtroCambioOficina')?.value||'';
-  const filtroAnio    = document.getElementById('filtroCambioAnio')?.value||'';
-  const filtroMes     = document.getElementById('filtroCambioMes')?.value||'';
-
-  const nombreAgente = NOMBRES_EQUIPO[currentUser?.id] || '';
-  const lista = cambiosAgente.filter(c => {
-    if(filtroTipo && c.tipo !== filtroTipo) return false;
-    if(filtroOficina && c.oficina !== filtroOficina) return false;
-    if(c.fecha) {
-      const [y,m] = c.fecha.split('-').map(Number);
-      if(filtroAnio && y != filtroAnio) return false;
-      if(filtroMes && m != filtroMes) return false;
-    }
-    return true;
-  }).sort((a,b) => (b.fecha||'') > (a.fecha||'') ? 1 : -1);
+  lista = (lista || getCambiosFiltrados()).slice().sort((a,b) => (b.fecha||'') > (a.fecha||'') ? 1 : -1);
 
   if(lista.length === 0) {
-    body.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:20px;color:var(--text-3);">Sin registros</td></tr>`;
+    body.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--text-3);">Sin registros</td></tr>`;
     return;
   }
 
@@ -6040,7 +6051,7 @@ function renderCambiosAgente() {
       htmlRows += `<tr style="background:var(--surface-2);">
         <td colspan="5" style="padding:8px 12px;font-size:12px;font-weight:800;color:var(--red);border-top:2px solid var(--border);">${mesLabel}</td>
         <td style="padding:8px 12px;text-align:right;font-size:12px;font-weight:700;border-top:2px solid var(--border);">${primaMes>0?'+'+primaMes.toLocaleString('es-ES',{maximumFractionDigits:0})+' €':''}</td>
-        <td colspan="4" style="padding:8px 12px;font-size:11px;color:var(--text-3);border-top:2px solid var(--border);">
+        <td colspan="6" style="padding:8px 12px;font-size:11px;color:var(--text-3);border-top:2px solid var(--border);">
           <span style="color:#16A34A;font-weight:700;">${entMes} ent.</span> · <span style="color:#BE123C;font-weight:700;">${salMes} sal.</span>
         </td>
       </tr>`;
@@ -6074,9 +6085,7 @@ function renderCambiosAgente() {
 }
 
 function renderCambiosPage() {
-  renderCambiosKpis();
-  renderRankingsCambios();
-  renderCambiosAgente();
+  renderCambiosAll();
   // Poblar filtro de oficinas
   const filtOf = document.getElementById('filtroCambioOficina');
   if(filtOf && filtOf.options.length <= 1) {
