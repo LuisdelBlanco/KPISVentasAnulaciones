@@ -931,8 +931,10 @@ tr.new-inicial td      { animation: blinkVerde 1.2s ease-in-out 3; }
           </select>
           <select id="pteRecibo" onchange="renderPendientesAnular();guardarFiltros()" style="height:32px;font-size:12px;border:1px solid var(--border);border-radius:6px;padding:0 8px;background:var(--surface);">
             <option value="">Estado recibo: todos</option>
-            <option value="pendiente">Recibo pendiente</option>
+            <option value="pendiente">Recibo pendiente de cobro</option>
             <option value="devuelto">Recibo devuelto</option>
+            <option value="stop_pendiente">Pendiente de stop recibo</option>
+            <option value="parado">Recibo ya parado</option>
           </select>
           <select id="pteOrden" onchange="renderPendientesAnular()" style="height:32px;font-size:12px;border:1px solid var(--border);border-radius:6px;padding:0 8px;background:var(--surface);">
             <option value="caida_asc">↑ Urgencia (caída próxima primero)</option>
@@ -1945,6 +1947,8 @@ tr.new-inicial td      { animation: blinkVerde 1.2s ease-in-out 3; }
             <select id="mEstadoRecibo" style="width:100%;margin-top:4px;height:36px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:13px;font-family:inherit;">
               <option value="pendiente">Pendiente de cobro</option>
               <option value="devuelto">Devuelto</option>
+              <option value="stop_pendiente">Pendiente de stop recibo</option>
+              <option value="parado">Recibo ya parado</option>
             </select>
           </div>
           <div style="font-size:11px;color:#D97706;margin-top:6px;">El recibo caduca 45 días tras el vencimiento. Ordena por urgencia.</div>
@@ -5010,9 +5014,14 @@ function renderPendientesAnular() {
     const urg = urgenciaCaida(dias);
     const diasStr = !r.fechaCaida ? '—' : dias <= 0 ? '<span style="color:#BE123C;font-weight:700;">VENCIDA</span>' : dias + 'd';
     const recibo = r.estadoRecibo||'pendiente';
-    const reciboHtml = recibo==='devuelto'
-      ? '<span style="background:#FFF1F3;color:#BE123C;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;">Dev.</span>'
-      : '<span style="background:#FEF3C7;color:#D97706;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:600;">Pte.</span>';
+    const RECIBO_BADGES = {
+      devuelto:       {bg:'#FFF1F3', color:'#BE123C', txt:'Dev.',       title:'Recibo devuelto', w:700},
+      stop_pendiente: {bg:'#EDE9FE', color:'#6D28D9', txt:'Stop pte.',  title:'Pendiente de stop recibo', w:700},
+      parado:         {bg:'#DCFCE7', color:'#15803D', txt:'Parado',     title:'Recibo ya parado', w:700},
+      pendiente:      {bg:'#FEF3C7', color:'#D97706', txt:'Pte.',       title:'Pendiente de cobro', w:600}
+    };
+    const rb = RECIBO_BADGES[recibo] || RECIBO_BADGES.pendiente;
+    const reciboHtml = `<span title="${rb.title}" style="background:${rb.bg};color:${rb.color};padding:1px 6px;border-radius:8px;font-size:10px;font-weight:${rb.w};white-space:nowrap;">${rb.txt}</span>`;
     const prima = parseFloat(r.primaCorregida)||0;
     const primaStr = prima > 0 ? prima.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €' : '—';
     return `<tr>
