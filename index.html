@@ -2806,7 +2806,7 @@ async function cargarDatosSupabase() {
       id:r.id, fecha:r.fecha, tipo:r.tipo, poliza:r.poliza,
       ramo:r.ramo, gestora:r.gestora, oficina:r.oficina,
       agente:r.agente, tomador:r.tomador||'',
-      prima:r.prima||0, primaCorregida:r.prima_corregida||0, comisionOccident:r.comision_occident||0, notas:r.notas||'',
+      prima:r.prima||0, primaCorregida:r.prima_corregida||0, comisionOccident:r.comision_occident||0, motivo:r.motivo||'', notas:r.notas||'',
       createdAt:r.created_at||'', rehabOrigen:r.rehab_origen||'',
       fechaVencimiento:r.fecha_vencimiento||'', fechaCaida:r.fecha_vencimiento?calcFechaCaidaStatic(r.fecha_vencimiento):'', estadoPte:r.estado_pte||'', estadoRecibo:(['stop_pendiente','parado'].includes(r.estado_recibo)?'pendiente':(r.estado_recibo||'pendiente')), stopRecibo:(r.estado_recibo==='stop_pendiente'?'pendiente':r.estado_recibo==='parado'?'parado':(r.stop_recibo||''))
     }));
@@ -3884,18 +3884,16 @@ function editRegistro(id) {
   const mNotasEl = document.getElementById('mNotas');
   const notasCompleto = r.notas || '';
   const motivosPosibles = MOTIVOS_POR_TIPO[r.tipo] || [];
-  let motivoCargado = '';
+  let motivoCargado = r.motivo || '';
   let notasCargadas = notasCompleto;
-  if(motivosPosibles.length > 0) {
-    const encontrado = motivosPosibles.find(m => notasCompleto === m || notasCompleto.startsWith(m + ' — '));
-    if(encontrado) {
-      motivoCargado = encontrado;
-      notasCargadas = notasCompleto.startsWith(encontrado + ' — ') ? notasCompleto.slice(encontrado.length + 3) : '';
-    }
+  // Las notas se guardan como "Motivo — texto": separar el motivo del texto
+  const candidatos = motivoCargado ? [motivoCargado].concat(motivosPosibles) : motivosPosibles;
+  const encontrado = candidatos.find(m => m && (notasCompleto === m || notasCompleto.startsWith(m + ' — ')));
+  if(encontrado) {
+    if(!motivoCargado) motivoCargado = encontrado;
+    notasCargadas = notasCompleto === encontrado ? '' : notasCompleto.slice(encontrado.length + 3);
   }
-  const motivoFinal = r.motivo || motivoCargado;
-  if(mMotivoSel) mMotivoSel.value = motivoFinal;
-  if(mNotasEl) mNotasEl.value = r.motivo ? (r.notas||'') : notasCargadas;
+  if(mNotasEl) mNotasEl.value = notasCargadas;
 
   // 4. Rehabilitación
   if(r.tipo === 'Rehabilitación' && r.rehabOrigen) {
@@ -3936,6 +3934,14 @@ function editRegistro(id) {
   actualizarMotivos();
   // Restaurar prima corregida guardada (actualizarMotivos puede haberla sobreescrito)
   document.getElementById('mPrimaCorregida').value = r.primaCorregida || '';
+  // Restaurar el motivo: actualizarMotivos() reconstruye el desplegable y lo deja en blanco
+  if(mMotivoSel && motivoCargado) {
+    if(!Array.from(mMotivoSel.options).some(o => o.value === motivoCargado)) {
+      const o = document.createElement('option'); o.value = motivoCargado; o.textContent = motivoCargado;
+      mMotivoSel.appendChild(o);
+    }
+    mMotivoSel.value = motivoCargado;
+  }
 
   // 8. Título y abrir modal
   const title = document.getElementById('modalTitleText');
@@ -5142,6 +5148,7 @@ function convertirAAnulacion(id) {
     tomador: r.tomador||'',
     prima: r.prima||0,
     primaCorregida: r.primaCorregida||0,
+    motivo: r.motivo||'',
     notas: r.notas||'',
     rehabOrigen: '',
     origenPteAnular: true,
@@ -5163,7 +5170,7 @@ function convertirAAnulacion(id) {
     poliza: nuevaAnulacion.poliza, ramo: nuevaAnulacion.ramo, gestora: nuevaAnulacion.gestora,
     oficina: nuevaAnulacion.oficina, agente: nuevaAnulacion.agente, tomador: nuevaAnulacion.tomador,
     prima: nuevaAnulacion.prima, prima_corregida: nuevaAnulacion.primaCorregida,
-    notas: nuevaAnulacion.notas, rehab_origen: '', origen_pte_anular: true
+    motivo: nuevaAnulacion.motivo, notas: nuevaAnulacion.notas, rehab_origen: '', origen_pte_anular: true
   }).catch(e => console.warn(e));
 
   supaFetch('/rest/v1/registros?id=eq.' + encodeURIComponent(id), {
